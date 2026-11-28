@@ -204,6 +204,22 @@ function PublicNotes(props) {
     }
   }
 
+  function showSource(note) {
+    if (!note.source) {
+      return null;
+    }
+
+    if (note.source.startsWith('https://') || note.source.startsWith('http://')) {
+      return (
+        <p className="small text-muted mb-2">
+          {'Source: '}
+          <a href={note.source} target="_blank" rel="noopener noreferrer">{note.source}</a>
+        </p>
+      );
+    }
+    return <p className="small text-muted mb-2">{'Source: ' + note.source}</p>;
+  }
+
   function showTopic(note) {
     if (note.topic_name) {
       return <p className="card-subtitle text-muted small mb-2">{note.topic_name}</p>;
@@ -307,6 +323,7 @@ function PublicNotes(props) {
                   : 'Favorite Contributor'}
             </button>
             <p className="card-text note-text">{note.content}</p>
+            {showSource(note)}
             <button
               type="button"
               className="btn btn-sm btn-outline-primary me-2"

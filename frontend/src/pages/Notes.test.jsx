@@ -26,6 +26,7 @@ function makeNote(id, body) {
     study_status: studyStatus,
     is_public: body.is_public === true,
     topic_id: body.topic_id,
+    source: body.source,
   };
 }
 
@@ -506,4 +507,96 @@ test('clear filters shows all the notes again', async () => {
   expect(lastNotesUrl()).toBe('/notes/');
   expect(screen.getByLabelText('Search notes').value).toBe('');
   expect(screen.queryByRole('button', { name: 'Clear filters' })).toBe(null);
+});
+
+test('saves a source with a new note through the API and shows it on the card', async () => {
+  await renderNotes();
+  fireEvent.change(screen.getByLabelText('Source (optional)'), { target: { value: 'AWS Networking lecture' } });
+  writeNote('Peering', 'Peering is not transitive', 'Save Note');
+
+  expect(await screen.findByText('Source: AWS Networking lecture')).toBeTruthy();
+  expect(JSON.parse(findCall('POST')[1].body).source).toBe('AWS Networking lecture');
+  expect(screen.getByLabelText('Source (optional)').value).toBe('');
+});
+
+test('a note can be saved without a source', async () => {
+  await renderNotes();
+  writeNote('Subnetting', 'A /24 network has 256 addresses', 'Save Note');
+
+  expect(await screen.findByText('Subnetting')).toBeTruthy();
+  expect(JSON.parse(findCall('POST')[1].body).source).toBe('');
+  expect(screen.queryByText(/^Source:/)).toBe(null);
+});
+
+test('spaces around the source are removed before saving', async () => {
+  await renderNotes();
+  fireEvent.change(screen.getByLabelText('Source (optional)'), { target: { value: '   Textbook ch. 4   ' } });
+  writeNote('Peering', 'Peering is not transitive', 'Save Note');
+
+  await waitFor(() => expect(findCall('POST')).not.toBe(null));
+  expect(JSON.parse(findCall('POST')[1].body).source).toBe('Textbook ch. 4');
+});
+
+test('editing a note shows its source and can change it through the API', async () => {
+  await renderNotes();
+  fireEvent.change(screen.getByLabelText('Source (optional)'), { target: { value: 'Old book' } });
+  writeNote('Peering', 'Peering is not transitive', 'Save Note');
+  fireEvent.click(await screen.findByText('Edit'));
+
+  expect(screen.getByLabelText('Source (optional)').value).toBe('Old book');
+
+  fireEvent.change(screen.getByLabelText('Source (optional)'), { target: { value: 'New book' } });
+  writeNote('Peering', 'Peering is not transitive', 'Update Note');
+
+  expect(await screen.findByText('Source: New book')).toBeTruthy();
+  expect(JSON.parse(findCall('PUT')[1].body).source).toBe('New book');
+});
+
+test('editing a note can remove its source through the API', async () => {
+  await renderNotes();
+  fireEvent.change(screen.getByLabelText('Source (optional)'), { target: { value: 'Old book' } });
+  writeNote('Peering', 'Peering is not transitive', 'Save Note');
+  fireEvent.click(await screen.findByText('Edit'));
+
+  fireEvent.change(screen.getByLabelText('Source (optional)'), { target: { value: '' } });
+  writeNote('Peering', 'Peering is not transitive', 'Update Note');
+
+  await waitFor(() => expect(findCall('PUT')).not.toBe(null));
+  expect(JSON.parse(findCall('PUT')[1].body).source).toBe('');
+  await waitFor(() => expect(screen.queryByText('Source: Old book')).toBe(null));
+});
+
+test('cancel clears the source box', async () => {
+  await renderNotes();
+  fireEvent.change(screen.getByLabelText('Source (optional)'), { target: { value: 'Old book' } });
+  writeNote('Peering', 'Peering is not transitive', 'Save Note');
+  fireEvent.click(await screen.findByText('Edit'));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  expect(screen.getByLabelText('Source (optional)').value).toBe('');
+});
+
+test('a web link source is shown as a link that opens in a new tab', async () => {
+  savedNotes = [{ note_id: 1, title: 'Peering', content: 'Not transitive', study_status: 'learning', is_public: false, topic_id: null, source: 'https://docs.aws.amazon.com/vpc/' }];
+  await renderNotes();
+
+  const link = await screen.findByRole('link', { name: 'https://docs.aws.amazon.com/vpc/' });
+  expect(link.getAttribute('href')).toBe('https://docs.aws.amazon.com/vpc/');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+});
+
+test('a javascript source is shown as text and never as a link', async () => {
+  savedNotes = [{ note_id: 1, title: 'Peering', content: 'Not transitive', study_status: 'learning', is_public: false, topic_id: null, source: 'javascript:alert(1)' }];
+  await renderNotes();
+
+  expect(await screen.findByText('Source: javascript:alert(1)')).toBeTruthy();
+  expect(screen.queryByRole('link')).toBe(null);
+});
+
+test('the source box allows at most 500 characters', async () => {
+  await renderNotes();
+
+  expect(screen.getByLabelText('Source (optional)').getAttribute('maxLength')).toBe('500');
 });

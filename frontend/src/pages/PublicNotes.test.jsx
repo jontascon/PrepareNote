@@ -53,6 +53,16 @@ test('shows who shared each note and its topic', async () => {
   expect(screen.getByText('A /24 network has 256 addresses')).toBeTruthy();
 });
 
+test('shows the source on shared notes that have one', async () => {
+  const notesWithSource = [{ ...sharedNotes[0], source: 'AWS Networking lecture' }, sharedNotes[1]];
+  globalThis.fetch = serverWith({ success: true, notes: notesWithSource });
+
+  render(<PublicNotes user={user} />);
+
+  expect(await screen.findByText('Source: AWS Networking lecture')).toBeTruthy();
+  expect(screen.getAllByText(/^Source:/).length).toBe(1);
+});
+
 test('shows a loading message until the notes arrive', async () => {
   globalThis.fetch = serverWith({ success: true, notes: sharedNotes });
 
