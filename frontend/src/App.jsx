@@ -24,7 +24,7 @@ function cleanUser(user) {
   if (!Number.isInteger(id) || id < 1) {
     return null;
   }
-  if (!/^[\w.@+-]{1,150}$/.test(username)) {
+  if (!/^[\p{L}\p{N}_.@+-]{1,150}$/u.test(username)) {
     return null;
   }
   if (!/^[A-Za-z0-9]{1,64}$/.test(token)) {
