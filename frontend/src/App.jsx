@@ -4,6 +4,8 @@ import SignUp from './components/SignUp.jsx';
 import Login from './components/Login.jsx';
 import Notes from './pages/Notes.jsx';
 import PublicNotes from './pages/PublicNotes.jsx';
+import Bookmarks from './pages/Bookmarks.jsx';
+import FavoriteContributors from './pages/FavoriteContributors.jsx';
 import Profile from './pages/Profile.jsx';
 import './App.css';
 
@@ -23,7 +25,7 @@ function cleanUser(user) {
   if (!Number.isInteger(id) || id < 1) {
     return null;
   }
-  if (!/^[\w.@+-]{1,150}$/.test(username)) {
+  if (!/^[\p{L}\p{N}_.@+-]{1,150}$/u.test(username)) {
     return null;
   }
   if (!/^[A-Za-z0-9]{1,64}$/.test(token)) {
@@ -118,6 +120,10 @@ function App() {
   let currentPage = <Notes user={user} />;
   if (page === 'public-notes') {
     currentPage = <PublicNotes user={user} />;
+  } else if (page === 'bookmarks') {
+    currentPage = <Bookmarks user={user} />;
+  } else if (page === 'favorite-contributors') {
+    currentPage = <FavoriteContributors user={user} />;
   } else if (page === 'profile') {
     currentPage = <Profile user={user} onUserChange={handleUserChange} />;
   }
