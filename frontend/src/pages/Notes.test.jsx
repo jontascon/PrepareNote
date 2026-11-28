@@ -412,6 +412,50 @@ test('filters notes by public or private through the API', async () => {
   await changeFilter('Filter by public or private', 'private', 'Peering', 'Subnetting', '/notes/?visibility=private');
 });
 
+test('a new note that does not match the filters is not shown after saving', async () => {
+  addSearchNotes();
+  await renderNotes();
+  fireEvent.change(screen.getByLabelText('Filter by study status'), { target: { value: 'confident' } });
+  await waitFor(() => expect(screen.queryByText('Subnetting')).toBe(null));
+
+  writeNote('Routing', 'Routes pick the next hop', 'Save Note');
+
+  await waitFor(() => expect(findCall('POST')).not.toBe(null));
+  await waitFor(() => expect(lastNotesUrl()).toBe('/notes/?study_status=confident'));
+  expect(savedNotes.length).toBe(3);
+  await waitFor(() => expect(screen.queryByText('Routing')).toBe(null));
+  expect(screen.getByText('Peering')).toBeTruthy();
+});
+
+test('a new note that matches the filters is shown after saving', async () => {
+  addSearchNotes();
+  await renderNotes();
+  fireEvent.change(screen.getByLabelText('Filter by study status'), { target: { value: 'confident' } });
+  await waitFor(() => expect(screen.queryByText('Subnetting')).toBe(null));
+
+  fireEvent.change(screen.getByLabelText('Study Status'), { target: { value: 'confident' } });
+  writeNote('Routing', 'Routes pick the next hop', 'Save Note');
+
+  expect(await screen.findByText('Routing')).toBeTruthy();
+  expect(screen.getByText('Peering')).toBeTruthy();
+});
+
+test('an edited note that stops matching the filters is removed from the list', async () => {
+  addSearchNotes();
+  await renderNotes();
+  fireEvent.change(screen.getByLabelText('Filter by study status'), { target: { value: 'confident' } });
+  await waitFor(() => expect(screen.queryByText('Subnetting')).toBe(null));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByLabelText('Study Status'), { target: { value: 'learning' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Update Note' }));
+
+  await waitFor(() => expect(findCall('PUT')).not.toBe(null));
+  await waitFor(() => expect(screen.queryByText('Peering')).toBe(null));
+  expect(screen.getByText('No notes match your search.')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'New Note' })).toBeTruthy();
+});
+
 test('search text is encoded before it is sent', async () => {
   addSearchNotes();
   await renderNotes();

@@ -116,6 +116,13 @@ def checkNoteData(title, content, study_status):
 
 # Search and filters for the notes lists (issue #21).
 # Every filter is optional, so with no filters you get the whole list.
+# IDs have to be plain 0-9 digits. isdigit() also allows things like "²",
+# which int() can't read, and very long numbers don't fit in the database.
+def readFilterId(value):
+    if value.isascii() and value.isdigit() and len(value) <= 9:
+        return int(value)
+    return None
+
 def filterNotes(note_list, params):
     search = (params.get('search') or '').strip()
     if len(search) > 200:
@@ -131,15 +138,17 @@ def filterNotes(note_list, params):
 
     exam_id = params.get('exam_id') or ''
     if exam_id != '':
-        if not exam_id.isdigit():
+        exam_number = readFilterId(exam_id)
+        if exam_number is None:
             return None, "Exam must be a number."
-        note_list = note_list.filter(topic__section__exam_id=int(exam_id))
+        note_list = note_list.filter(topic__section__exam_id=exam_number)
 
     topic_id = params.get('topic_id') or ''
     if topic_id != '':
-        if not topic_id.isdigit():
+        topic_number = readFilterId(topic_id)
+        if topic_number is None:
             return None, "Topic must be a number."
-        note_list = note_list.filter(topic_id=int(topic_id))
+        note_list = note_list.filter(topic_id=topic_number)
 
     return note_list, None
 

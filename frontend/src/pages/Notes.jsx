@@ -77,6 +77,7 @@ function Notes(props) {
   const [filterTopic, setFilterTopic] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterVisibility, setFilterVisibility] = useState('');
+  const [reloadCount, setReloadCount] = useState(0);
   const [exams, setExams] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
@@ -116,7 +117,7 @@ function Notes(props) {
     return () => {
       ignore = true;
     };
-  }, [authHeader, search, filterStatus, filterExam, filterTopic, filterVisibility]);
+  }, [authHeader, search, filterStatus, filterExam, filterTopic, filterVisibility, reloadCount]);
 
   useEffect(() => {
     async function loadTopics() {
@@ -196,6 +197,13 @@ function Notes(props) {
     setFilterVisibility(event.target.value);
   }
 
+  function isFiltering() {
+    if (search.trim() !== '' || filterExam !== '' || filterTopic !== '' || filterStatus !== '' || filterVisibility !== '') {
+      return true;
+    }
+    return false;
+  }
+
   function clearFilters() {
     setSearch('');
     setFilterExam('');
@@ -247,7 +255,10 @@ function Notes(props) {
       const data = await response.json();
 
       if (data.success) {
-        if (editingId === null) {
+        if (isFiltering()) {
+          setReloadCount(reloadCount + 1);
+          setEditingId(null);
+        } else if (editingId === null) {
           setNotes(notes.concat(data.note));
         } else {
           const updatedNotes = [];
@@ -350,10 +361,7 @@ function Notes(props) {
     }
   }
 
-  let filtering = false;
-  if (search.trim() !== '' || filterExam !== '' || filterTopic !== '' || filterStatus !== '' || filterVisibility !== '') {
-    filtering = true;
-  }
+  const filtering = isFiltering();
 
   const filterTopics = [];
   for (let i = 0; i < topics.length; i++) {

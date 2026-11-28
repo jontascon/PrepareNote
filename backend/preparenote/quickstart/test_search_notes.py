@@ -120,6 +120,26 @@ class SearchMyNotesTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_unicode_digits_in_ids_are_rejected(self):
+        for value in ("\u00b2", "\u0663", "\uff11"):
+            with self.subTest(value=value):
+                exam = self.search({"exam_id": value})
+                topic = self.search({"topic_id": value})
+
+                self.assertEqual(exam.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(topic.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_id_with_9_digits_is_allowed(self):
+        response = self.search({"topic_id": "999999999"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["notes"], [])
+
+    def test_id_too_big_for_the_database_is_rejected(self):
+        response = self.search({"exam_id": "9" * 30})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_filter_by_public_and_private(self):
         public = self.search({"visibility": "public"})
         private = self.search({"visibility": "private"})
