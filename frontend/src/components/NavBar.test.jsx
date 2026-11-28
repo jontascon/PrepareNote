@@ -91,3 +91,20 @@ test('does not show My Bookmarks when logged out', () => {
 
   expect(screen.queryByRole('button', { name: 'My Bookmarks' })).toBeNull();
 });
+
+test('moderators see a Reports button that opens the report queue', () => {
+  const user = { id: 1, username: 'jon', email: 'jon@example.com', isModerator: true };
+  const onChangePage = vi.fn();
+  render(<NavBar user={user} page="my-notes" onChangePage={onChangePage} onLogout={vi.fn()} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Reports' }));
+
+  expect(onChangePage).toHaveBeenCalledWith('reports');
+});
+
+test('regular users do not see the Reports button', () => {
+  const user = { id: 2, username: 'ritam', email: 'ritam@example.com', isModerator: false };
+  render(<NavBar user={user} page="my-notes" onChangePage={vi.fn()} onLogout={vi.fn()} />);
+
+  expect(screen.queryByRole('button', { name: 'Reports' })).toBeNull();
+});
