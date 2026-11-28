@@ -46,8 +46,13 @@ def profile(request):
     user = request.user
 
     if request.method == 'PUT':
-        username = (request.data.get('username') or '').strip()
-        email = (request.data.get('email') or '').strip()
+        username = request.data.get('username') or ''
+        email = request.data.get('email') or ''
+        if not isinstance(username, str) or not isinstance(email, str):
+            return Response({"success": False, "error": "Username and email must be text."}, status=status.HTTP_400_BAD_REQUEST)
+
+        username = username.strip()
+        email = email.strip()
         error = checkProfileData(user, username, email)
         if error is not None:
             return Response({"success": False, "error": error}, status=status.HTTP_400_BAD_REQUEST)
@@ -65,6 +70,8 @@ def changePassword(request):
     user = request.user
     current_password = request.data.get('current_password') or ''
     new_password = request.data.get('new_password') or ''
+    if not isinstance(current_password, str) or not isinstance(new_password, str):
+        return Response({"success": False, "error": "Passwords must be text."}, status=status.HTTP_400_BAD_REQUEST)
 
     if current_password == '' or new_password == '':
         return Response({"success": False, "error": "Current and new password are required."}, status=status.HTTP_400_BAD_REQUEST)

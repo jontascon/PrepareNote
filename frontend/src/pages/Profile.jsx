@@ -89,7 +89,7 @@ function Profile(props) {
       setProfileError('Username must be 150 characters or fewer.');
       return;
     }
-    if (!/^[\w.@+-]+$/.test(username.trim())) {
+    if (!/^[\p{L}\p{N}_.@+-]+$/u.test(username.trim())) {
       setProfileError('Username can only use letters, numbers and @ . + - _');
       return;
     }

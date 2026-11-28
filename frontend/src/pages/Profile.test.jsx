@@ -124,6 +124,21 @@ test('rejects an email with no dot after the @ before saving', async () => {
   await expectProfileError('Email', 'ritam@example', 'Please enter a valid email address.');
 });
 
+test('saves a username with accented or non-Latin letters, like Django allows', async () => {
+  for (const name of ['José_Ñúñez', '李明']) {
+    const onUserChange = vi.fn();
+    const { unmount } = render(<Profile user={user} onUserChange={onUserChange} />);
+    expect(await screen.findByText('Member since 2026-10-20')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: name } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
+
+    expect(await screen.findByText('Your profile was saved.')).toBeTruthy();
+    expect(onUserChange.mock.calls[0][0].username).toBe(name);
+    unmount();
+  }
+});
+
 test('the username box allows at most 150 characters', async () => {
   await renderProfile(vi.fn());
 

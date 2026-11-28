@@ -118,6 +118,31 @@ class EditProfileTests(APITestCase):
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_username_with_accented_letters_is_allowed(self):
+        for username in ("José_Ñúñez", "李明", "Zoë.Ω"):
+            with self.subTest(username=username):
+                response = self.edit({"username": username, "email": "new@example.com"})
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.user.refresh_from_db()
+                self.assertEqual(self.user.username, username)
+
+    def test_username_and_email_that_are_not_text_are_rejected(self):
+        for data in (
+            {"username": 12345, "email": "new@example.com"},
+            {"username": "ritam", "email": 12345},
+            {"username": {"name": "ritam"}, "email": "new@example.com"},
+            {"username": ["ritam"], "email": "new@example.com"},
+            {"username": True, "email": "new@example.com"},
+        ):
+            with self.subTest(data=data):
+                response = self.edit(data)
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data["error"], "Username and email must be text.")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "ritam")
+
     def test_cannot_edit_another_users_profile(self):
         response = self.edit({"id": self.other.id, "username": "hacked", "email": "hacked@example.com"})
 
@@ -203,6 +228,15 @@ class ChangePasswordTests(APITestCase):
                 response = self.change(current, new)
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(self.password_works("Testing987@"))
+
+    def test_passwords_that_are_not_text_are_rejected(self):
+        for current, new in ((12345678, "Better#Pass42"), ("Testing987@", 12345678), ("Testing987@", {"pw": "x"}), (["a"], ["b"])):
+            with self.subTest(current=current, new=new):
+                response = self.change(current, new)
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(response.data["error"], "Passwords must be text.")
         self.assertTrue(self.password_works("Testing987@"))
 
     def test_new_password_must_be_different(self):
