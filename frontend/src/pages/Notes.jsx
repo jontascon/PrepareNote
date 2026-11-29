@@ -47,6 +47,13 @@ function notesUrl(search, studyStatus, examId, topicId, visibility) {
   return '/notes/?' + parts.join('&');
 }
 
+function isWebLink(text) {
+  if (text.startsWith('https://') || text.startsWith('http://')) {
+    return true;
+  }
+  return false;
+}
+
 function findStudyStatus(value) {
   for (let i = 0; i < studyStatuses.length; i++) {
     if (studyStatuses[i].value === value) {
@@ -71,6 +78,7 @@ function Notes(props) {
   const [studyStatus, setStudyStatus] = useState('learning');
   const [isPublic, setIsPublic] = useState(false);
   const [topicId, setTopicId] = useState('');
+  const [source, setSource] = useState('');
   const [topics, setTopics] = useState([]);
   const [search, setSearch] = useState('');
   const [filterExam, setFilterExam] = useState('');
@@ -176,6 +184,10 @@ function Notes(props) {
     setTopicId(event.target.value);
   }
 
+  function handleSourceChange(event) {
+    setSource(event.target.value);
+  }
+
   function handleSearchChange(event) {
     setSearch(event.target.value);
   }
@@ -250,6 +262,7 @@ function Notes(props) {
           study_status: studyStatus,
           is_public: isPublic,
           topic_id: topicToSend,
+          source: source.trim(),
         }),
       });
       const data = await response.json();
@@ -278,6 +291,7 @@ function Notes(props) {
         setStudyStatus('learning');
         setIsPublic(false);
         setTopicId('');
+        setSource('');
         setErrorMessage('');
       } else {
         setErrorMessage('Could not save the note: ' + data.error);
@@ -298,6 +312,11 @@ function Notes(props) {
     } else {
       setTopicId('');
     }
+    if (note.source) {
+      setSource(note.source);
+    } else {
+      setSource('');
+    }
     setEditingId(note.note_id);
   }
 
@@ -307,6 +326,7 @@ function Notes(props) {
     setStudyStatus('learning');
     setIsPublic(false);
     setTopicId('');
+    setSource('');
     setEditingId(null);
   }
 
@@ -317,6 +337,22 @@ function Notes(props) {
       }
     }
     return null;
+  }
+
+  function showSource(note) {
+    if (!note.source) {
+      return null;
+    }
+
+    if (isWebLink(note.source)) {
+      return (
+        <p className="small text-muted mb-2">
+          {'Source: '}
+          <a href={note.source} target="_blank" rel="noopener noreferrer">{note.source}</a>
+        </p>
+      );
+    }
+    return <p className="small text-muted mb-2">{'Source: ' + note.source}</p>;
   }
 
   function showVisibility(note) {
@@ -476,6 +512,20 @@ function Notes(props) {
               </select>
             </div>
 
+            <div className="mb-3">
+              <label htmlFor="source" className="form-label">Source (optional)</label>
+              <input
+                type="text"
+                className="form-control"
+                id="source"
+                placeholder="Book, lecture or link"
+                maxLength="500"
+                value={source}
+                onChange={handleSourceChange}
+              />
+              <div className="form-text">Where this note came from. Leave it empty to remove it.</div>
+            </div>
+
             <div className="form-check mb-3">
               <input
                 type="checkbox"
@@ -580,6 +630,7 @@ function Notes(props) {
                 </span>
                 {showVisibility(note)}
                 <p className="card-text note-text">{note.content}</p>
+                {showSource(note)}
                 <button
                   className="btn btn-sm btn-outline-primary me-2"
                   onClick={() => startEditing(note)}
