@@ -50,6 +50,16 @@ test('shows no page buttons when nobody is logged in', () => {
   expect(screen.queryByText('Public Notes')).toBeNull();
 });
 
+test('the Profile button opens the profile page', () => {
+  const user = { id: 2, username: 'ritam', email: 'ritam@example.com', isModerator: false };
+  const onChangePage = vi.fn();
+  render(<NavBar user={user} page="my-notes" onChangePage={onChangePage} onLogout={vi.fn()} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Profile' }));
+
+  expect(onChangePage).toHaveBeenCalledWith('profile');
+});
+
 test('shows My Bookmarks when logged in', () => {
   const user = { id: 2, username: 'ritam', email: 'ritam@example.com', isModerator: false };
   render(<NavBar user={user} page="my-notes" onChangePage={vi.fn()} onLogout={vi.fn()} />);
