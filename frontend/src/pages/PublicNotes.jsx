@@ -16,6 +16,7 @@ function PublicNotes(props) {
   const [reason, setReason] = useState('');
   const [reportError, setReportError] = useState('');
   const [thanksMessage, setThanksMessage] = useState('');
+  const [search, setSearch] = useState('');
   const [bookmarkingId, setBookmarkingId] = useState(null);
   const [bookmarkError, setBookmarkError] = useState('');
   const [favoriteContributorIds, setFavoriteContributorIds] = useState([]);
@@ -67,6 +68,10 @@ function PublicNotes(props) {
     void loadPublicNotes();
     void loadFavoriteContributors();
   }, [authHeader]);
+
+  function handleSearchChange(event) {
+    setSearch(event.target.value);
+  }
 
   async function toggleBookmark(note) {
     if (bookmarkingId !== null) {
@@ -199,6 +204,22 @@ function PublicNotes(props) {
     }
   }
 
+  function showSource(note) {
+    if (!note.source) {
+      return null;
+    }
+
+    if (note.source.startsWith('https://') || note.source.startsWith('http://')) {
+      return (
+        <p className="small text-muted mb-2">
+          {'Source: '}
+          <a href={note.source} target="_blank" rel="noopener noreferrer">{note.source}</a>
+        </p>
+      );
+    }
+    return <p className="small text-muted mb-2">{'Source: ' + note.source}</p>;
+  }
+
   function showTopic(note) {
     if (note.topic_name) {
       return <p className="card-subtitle text-muted small mb-2">{note.topic_name}</p>;
@@ -239,17 +260,38 @@ function PublicNotes(props) {
     );
   }
 
+  const searchText = search.trim().toLowerCase();
+  const shownNotes = [];
+  for (let i = 0; i < notes.length; i++) {
+    const noteText = (notes[i].title + ' ' + notes[i].content).toLowerCase();
+    if (searchText === '' || noteText.includes(searchText)) {
+      shownNotes.push(notes[i]);
+    }
+  }
+
   let message = '';
   if (loading) {
     message = 'Loading public notes...';
   } else if (errorMessage === '' && notes.length === 0) {
     message = 'No public notes yet. Check back later!';
+  } else if (errorMessage === '' && shownNotes.length === 0) {
+    message = 'No public notes match your search.';
   }
 
   return (
     <div className="container mt-4">
       <h2 className="mb-1">Public Notes</h2>
       <p className="text-muted">Notes that other students have shared.</p>
+
+      <input
+        type="text"
+        className="form-control mb-3"
+        placeholder="Search public notes by title or text..."
+        aria-label="Search public notes"
+        maxLength="200"
+        value={search}
+        onChange={handleSearchChange}
+      />
 
       <p className="text-danger">{errorMessage}</p>
       <p className="text-danger">{bookmarkError}</p>
@@ -258,7 +300,7 @@ function PublicNotes(props) {
 
       <p>{message}</p>
 
-      {notes.map((note) => (
+      {shownNotes.map((note) => (
         <div className="card mb-3" key={note.note_id}>
           <div className="card-body">
             <h5 className="card-title">{note.title}</h5>
@@ -281,6 +323,7 @@ function PublicNotes(props) {
                   : 'Favorite Contributor'}
             </button>
             <p className="card-text note-text">{note.content}</p>
+            {showSource(note)}
             <button
               type="button"
               className="btn btn-sm btn-outline-primary me-2"

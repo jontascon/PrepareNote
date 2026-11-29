@@ -12,6 +12,8 @@ export default defineConfig({
       '/reports': 'http://localhost:8000',
       '/notes': 'http://localhost:8000',
       '/exams': 'http://localhost:8000',
+      '/bookmarks': 'http://localhost:8000',
+      '/contributors': 'http://localhost:8000',
     },
   },
   test: {
