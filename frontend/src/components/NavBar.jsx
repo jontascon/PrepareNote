@@ -23,6 +23,11 @@ function NavBar(props) {
       moderatorLabel = <span className="badge bg-warning text-dark me-2">Moderator</span>;
     }
 
+    let reportsButton = null;
+    if (props.user.isModerator) {
+      reportsButton = pageButton('reports', 'Reports');
+    }
+
     if (props.onChangePage) {
       pageButtons = (
         <div>
@@ -31,6 +36,7 @@ function NavBar(props) {
           {pageButton('bookmarks', 'My Bookmarks')}
           {pageButton('favorite-contributors', 'Favorite Contributors')}
           {pageButton('profile', 'Profile')}
+          {reportsButton}
         </div>
       );
     }

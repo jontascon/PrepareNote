@@ -7,6 +7,7 @@ import PublicNotes from './pages/PublicNotes.jsx';
 import Bookmarks from './pages/Bookmarks.jsx';
 import FavoriteContributors from './pages/FavoriteContributors.jsx';
 import Profile from './pages/Profile.jsx';
+import ReportQueue from './pages/ReportQueue.jsx';
 import './App.css';
 
 function cleanUser(user) {
@@ -126,6 +127,8 @@ function App() {
     currentPage = <FavoriteContributors user={user} />;
   } else if (page === 'profile') {
     currentPage = <Profile user={user} onUserChange={handleUserChange} />;
+  } else if (page === 'reports' && user.isModerator) {
+    currentPage = <ReportQueue user={user} />;
   }
 
   return (

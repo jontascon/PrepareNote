@@ -251,3 +251,33 @@ test('changing the username on the profile page updates the navbar and the saved
   expect(JSON.parse(localStorage.getItem('user')).username).toBe('ritam_r');
   expect(JSON.parse(localStorage.getItem('user')).token).toBe('abc123');
 });
+
+test('a moderator can open the report queue from the navbar', async () => {
+  globalThis.fetch = vi.fn((url) => {
+    if (url === '/getUser/') {
+      return Promise.resolve({
+        json: () => Promise.resolve({ success: true, id: 9, username: 'jon', email: 'jon@example.com', is_moderator: true, token: 'mod123' }),
+      });
+    }
+    if (url === '/reports/') {
+      return Promise.resolve({ status: 200, json: () => Promise.resolve({ success: true, reports: [] }) });
+    }
+    return fakeServer(url);
+  });
+  render(<App />);
+  logInAsRitam();
+  expect(await screen.findByRole('heading', { name: 'New Note' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Reports' }));
+
+  expect(await screen.findByText('No reported notes right now. Nice!')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Reported Notes' })).toBeTruthy();
+});
+
+test('a regular user has no way to open the report queue', async () => {
+  render(<App />);
+  logInAsRitam();
+
+  expect(await screen.findByRole('heading', { name: 'New Note' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Reports' })).toBe(null);
+});
