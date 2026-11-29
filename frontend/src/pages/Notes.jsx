@@ -6,6 +6,54 @@ const studyStatuses = [
   { value: 'confident', label: 'Confident', badge: 'bg-success' },
 ];
 
+function toFilterId(value) {
+  const id = Number(value);
+  if (value !== '' && Number.isInteger(id) && id > 0) {
+    return id;
+  }
+  return null;
+}
+
+function notesUrl(search, studyStatus, examId, topicId, visibility) {
+  const parts = [];
+
+  if (search.trim() !== '') {
+    parts.push('search=' + encodeURIComponent(search.trim()));
+  }
+
+  for (let i = 0; i < studyStatuses.length; i++) {
+    if (studyStatuses[i].value === studyStatus) {
+      parts.push('study_status=' + encodeURIComponent(studyStatus));
+    }
+  }
+
+  const exam = toFilterId(examId);
+  if (exam !== null) {
+    parts.push('exam_id=' + exam);
+  }
+
+  const topic = toFilterId(topicId);
+  if (topic !== null) {
+    parts.push('topic_id=' + topic);
+  }
+
+  if (visibility === 'public' || visibility === 'private') {
+    parts.push('visibility=' + visibility);
+  }
+
+  if (parts.length === 0) {
+    return '/notes/';
+  }
+  return '/notes/?' + parts.join('&');
+}
+
+function isWebLink(text) {
+  if (text.startsWith('https://') || text.startsWith('http://')) {
+    return true;
+  }
+  return false;
+}
+
 function findStudyStatus(value) {
   for (let i = 0; i < studyStatuses.length; i++) {
     if (studyStatuses[i].value === value) {
@@ -15,6 +63,14 @@ function findStudyStatus(value) {
   return studyStatuses[0];
 }
 
+function toNoteId(value) {
+  const id = Number(value);
+  if (Number.isInteger(id) && id > 0) {
+    return id;
+  }
+  return null;
+}
+
 function Notes(props) {
   const [notes, setNotes] = useState([]);
   const [title, setTitle] = useState('');
@@ -22,32 +78,56 @@ function Notes(props) {
   const [studyStatus, setStudyStatus] = useState('learning');
   const [isPublic, setIsPublic] = useState(false);
   const [topicId, setTopicId] = useState('');
+  const [source, setSource] = useState('');
   const [topics, setTopics] = useState([]);
   const [search, setSearch] = useState('');
+  const [filterExam, setFilterExam] = useState('');
+  const [filterTopic, setFilterTopic] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
+  const [filterVisibility, setFilterVisibility] = useState('');
+  const [reloadCount, setReloadCount] = useState(0);
+  const [exams, setExams] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
 
   const authHeader = 'Token ' + props.user.token;
 
   useEffect(() => {
+    let ignore = false;
+
     async function loadNotes() {
       try {
-        const response = await fetch('/notes/', {
+        const url = notesUrl(search, filterStatus, filterExam, filterTopic, filterVisibility);
+        const response = await fetch(url, {
           headers: { Authorization: authHeader },
         });
         const data = await response.json();
 
+        if (ignore) {
+          return;
+        }
         if (data.success) {
           setNotes(data.notes);
+          setErrorMessage('');
         } else {
           setErrorMessage('Could not load your notes.');
         }
       } catch (error) {
         console.log(error);
-        setErrorMessage('Could not connect to the server. Please try again later.');
+        if (!ignore) {
+          setErrorMessage('Could not connect to the server. Please try again later.');
+        }
       }
     }
 
+    loadNotes();
+
+    return () => {
+      ignore = true;
+    };
+  }, [authHeader, search, filterStatus, filterExam, filterTopic, filterVisibility, reloadCount]);
+
+  useEffect(() => {
     async function loadTopics() {
       try {
         const response = await fetch('/exams/', {
@@ -57,27 +137,30 @@ function Notes(props) {
 
         if (data.success) {
           const topicList = [];
+          const examList = [];
           for (let i = 0; i < data.exams.length; i++) {
             const exam = data.exams[i];
+            examList.push({ id: exam.exam_id, name: exam.name });
             for (let j = 0; j < exam.sections.length; j++) {
               const section = exam.sections[j];
               for (let k = 0; k < section.topics.length; k++) {
                 const topic = section.topics[k];
                 topicList.push({
                   id: topic.topic_id,
+                  examId: exam.exam_id,
                   name: exam.name + ' > ' + section.name + ' > ' + topic.name,
                 });
               }
             }
           }
           setTopics(topicList);
+          setExams(examList);
         }
       } catch (error) {
         console.log(error);
       }
     }
 
-    loadNotes();
     loadTopics();
   }, [authHeader]);
 
@@ -101,8 +184,44 @@ function Notes(props) {
     setTopicId(event.target.value);
   }
 
+  function handleSourceChange(event) {
+    setSource(event.target.value);
+  }
+
   function handleSearchChange(event) {
     setSearch(event.target.value);
+  }
+
+  function handleFilterExamChange(event) {
+    setFilterExam(event.target.value);
+    setFilterTopic('');
+  }
+
+  function handleFilterTopicChange(event) {
+    setFilterTopic(event.target.value);
+  }
+
+  function handleFilterStatusChange(event) {
+    setFilterStatus(event.target.value);
+  }
+
+  function handleFilterVisibilityChange(event) {
+    setFilterVisibility(event.target.value);
+  }
+
+  function isFiltering() {
+    if (search.trim() !== '' || filterExam !== '' || filterTopic !== '' || filterStatus !== '' || filterVisibility !== '') {
+      return true;
+    }
+    return false;
+  }
+
+  function clearFilters() {
+    setSearch('');
+    setFilterExam('');
+    setFilterTopic('');
+    setFilterStatus('');
+    setFilterVisibility('');
   }
 
   async function handleSubmit(event) {
@@ -121,7 +240,12 @@ function Notes(props) {
     let url = '/notes/';
     let method = 'POST';
     if (editingId !== null) {
-      url = '/notes/' + editingId + '/';
+      const noteId = toNoteId(editingId);
+      if (noteId === null) {
+        setErrorMessage('Could not save the note.');
+        return;
+      }
+      url = '/notes/' + encodeURIComponent(noteId) + '/';
       method = 'PUT';
     }
 
@@ -138,12 +262,16 @@ function Notes(props) {
           study_status: studyStatus,
           is_public: isPublic,
           topic_id: topicToSend,
+          source: source.trim(),
         }),
       });
       const data = await response.json();
 
       if (data.success) {
-        if (editingId === null) {
+        if (isFiltering()) {
+          setReloadCount(reloadCount + 1);
+          setEditingId(null);
+        } else if (editingId === null) {
           setNotes(notes.concat(data.note));
         } else {
           const updatedNotes = [];
@@ -163,6 +291,7 @@ function Notes(props) {
         setStudyStatus('learning');
         setIsPublic(false);
         setTopicId('');
+        setSource('');
         setErrorMessage('');
       } else {
         setErrorMessage('Could not save the note: ' + data.error);
@@ -183,6 +312,11 @@ function Notes(props) {
     } else {
       setTopicId('');
     }
+    if (note.source) {
+      setSource(note.source);
+    } else {
+      setSource('');
+    }
     setEditingId(note.note_id);
   }
 
@@ -192,6 +326,7 @@ function Notes(props) {
     setStudyStatus('learning');
     setIsPublic(false);
     setTopicId('');
+    setSource('');
     setEditingId(null);
   }
 
@@ -204,6 +339,22 @@ function Notes(props) {
     return null;
   }
 
+  function showSource(note) {
+    if (!note.source) {
+      return null;
+    }
+
+    if (isWebLink(note.source)) {
+      return (
+        <p className="small text-muted mb-2">
+          {'Source: '}
+          <a href={note.source} target="_blank" rel="noopener noreferrer">{note.source}</a>
+        </p>
+      );
+    }
+    return <p className="small text-muted mb-2">{'Source: ' + note.source}</p>;
+  }
+
   function showVisibility(note) {
     if (note.is_public === true) {
       return <span className="badge mb-2 ms-2 bg-primary">Public</span>;
@@ -212,8 +363,14 @@ function Notes(props) {
   }
 
   async function deleteNote(id) {
+    const noteId = toNoteId(id);
+    if (noteId === null) {
+      setErrorMessage('Could not delete the note.');
+      return;
+    }
+
     try {
-      const response = await fetch('/notes/' + id + '/', {
+      const response = await fetch('/notes/' + encodeURIComponent(noteId) + '/', {
         method: 'DELETE',
         headers: { Authorization: authHeader },
       });
@@ -240,12 +397,22 @@ function Notes(props) {
     }
   }
 
-  const shownNotes = [];
-  for (let i = 0; i < notes.length; i++) {
-    const noteTitle = notes[i].title.toLowerCase();
-    if (noteTitle.includes(search.toLowerCase())) {
-      shownNotes.push(notes[i]);
+  const filtering = isFiltering();
+
+  const filterTopics = [];
+  for (let i = 0; i < topics.length; i++) {
+    if (filterExam === '' || String(topics[i].examId) === filterExam) {
+      filterTopics.push(topics[i]);
     }
+  }
+
+  let clearButton = null;
+  if (filtering) {
+    clearButton = (
+      <button type="button" className="btn btn-sm btn-outline-secondary mt-2" onClick={clearFilters}>
+        Clear filters
+      </button>
+    );
   }
 
   const statusCounts = { learning: 0, reviewing: 0, confident: 0 };
@@ -267,9 +434,11 @@ function Notes(props) {
 
   let message = '';
   if (notes.length === 0) {
-    message = 'No notes yet. Write your first one!';
-  } else if (shownNotes.length === 0) {
-    message = 'No notes match your search.';
+    if (filtering) {
+      message = 'No notes match your search.';
+    } else {
+      message = 'No notes yet. Write your first one!';
+    }
   }
 
   let formHeading = 'New Note';
@@ -343,6 +512,20 @@ function Notes(props) {
               </select>
             </div>
 
+            <div className="mb-3">
+              <label htmlFor="source" className="form-label">Source (optional)</label>
+              <input
+                type="text"
+                className="form-control"
+                id="source"
+                placeholder="Book, lecture or link"
+                maxLength="500"
+                value={source}
+                onChange={handleSourceChange}
+              />
+              <div className="form-text">Where this note came from. Leave it empty to remove it.</div>
+            </div>
+
             <div className="form-check mb-3">
               <input
                 type="checkbox"
@@ -365,13 +548,71 @@ function Notes(props) {
         <div className="col-md-7">
           <h2 className="mb-3">My Notes</h2>
 
-          <input
-            type="text"
-            className="form-control mb-3"
-            placeholder="Search notes by title..."
-            value={search}
-            onChange={handleSearchChange}
-          />
+          <div className="mb-3">
+            <input
+              type="text"
+              className="form-control mb-2"
+              placeholder="Search notes by title or text..."
+              aria-label="Search notes"
+              maxLength="200"
+              value={search}
+              onChange={handleSearchChange}
+            />
+            <div className="row g-2">
+              <div className="col-sm-6 col-xl-3">
+                <select
+                  className="form-select form-select-sm"
+                  aria-label="Filter by exam"
+                  value={filterExam}
+                  onChange={handleFilterExamChange}
+                >
+                  <option value="">All exams</option>
+                  {exams.map((exam) => (
+                    <option key={exam.id} value={exam.id}>{exam.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-sm-6 col-xl-3">
+                <select
+                  className="form-select form-select-sm"
+                  aria-label="Filter by topic"
+                  value={filterTopic}
+                  onChange={handleFilterTopicChange}
+                >
+                  <option value="">All topics</option>
+                  {filterTopics.map((topic) => (
+                    <option key={topic.id} value={topic.id}>{topic.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-sm-6 col-xl-3">
+                <select
+                  className="form-select form-select-sm"
+                  aria-label="Filter by study status"
+                  value={filterStatus}
+                  onChange={handleFilterStatusChange}
+                >
+                  <option value="">All statuses</option>
+                  {studyStatuses.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-sm-6 col-xl-3">
+                <select
+                  className="form-select form-select-sm"
+                  aria-label="Filter by public or private"
+                  value={filterVisibility}
+                  onChange={handleFilterVisibilityChange}
+                >
+                  <option value="">Public and private</option>
+                  <option value="public">Public only</option>
+                  <option value="private">Private only</option>
+                </select>
+              </div>
+            </div>
+            {clearButton}
+          </div>
 
           <p className="text-danger">{errorMessage}</p>
 
@@ -379,7 +620,7 @@ function Notes(props) {
 
           <p>{message}</p>
 
-          {shownNotes.map((note) => (
+          {notes.map((note) => (
             <div className="card mb-3" key={note.note_id}>
               <div className="card-body">
                 <h5 className="card-title">{note.title}</h5>
@@ -389,6 +630,7 @@ function Notes(props) {
                 </span>
                 {showVisibility(note)}
                 <p className="card-text note-text">{note.content}</p>
+                {showSource(note)}
                 <button
                   className="btn btn-sm btn-outline-primary me-2"
                   onClick={() => startEditing(note)}
