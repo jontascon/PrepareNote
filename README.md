@@ -22,25 +22,30 @@ These features are done and merged into `main`:
 
 - Sign up, log in, and log out (#4)
 - A Moderator label in the navbar for moderators (#5)
-- Add, view, edit, and delete your own notes (#6)
+- Add, view, edit, and delete your own notes (#6), and search them by title on My Notes
 - Put a note under an exam, section, and topic (#7)
 - Make a note public or private (#8). New notes start private.
 - See other students' public notes on the Public Notes page (#20)
 - Report a public note and give a reason (#22)
 - Mark a note as Learning, Reviewing, or Confident (#27)
-- Backend and frontend tests run in GitHub Actions on every pull request into `main` (#9, #10, #30)
+- Bookmark a public note and find it later on My Bookmarks (#25)
+- Save favorite contributors and see their public notes on Favorite Contributors (#26)
+- Backend and frontend tests run in GitHub Actions on every pull request into `main` (#9, #10, #30, #31)
+
+These work in the backend but don't have a screen yet:
+
+- Moderators can list the reports on a note and remove a reported note (#23). Reports also show in the Django admin at `/admin/`.
+- A note can save a source, like a textbook chapter (#18). The note form doesn't have a Source box yet.
 
 ## What is planned
 
 These are not done yet:
 
-- Add a source to a note (#18). Pull request #45 is open.
-- Manage your user profile (#19)
-- Search and filter notes (#21)
-- Let moderators review and remove reported notes (#23). The work is on a branch.
+- Manage your user profile (#19). Pull request #49 is open.
+- Search and filter notes by exam, topic, study status, and public or private (#21). Pull request #48 is open.
+- A moderator reporting queue (#54). Pull request #55 is open.
+- A Source box on the note form (#18)
 - Link related notes (#24)
-- Bookmark public notes (#25)
-- Save favorite contributors and see their public notes (#26)
 
 ## Project layout
 
@@ -52,7 +57,7 @@ backend/                 Django and Django REST Framework API
     reports/             reports on public notes
 frontend/                React app (Vite and Bootstrap)
   src/components/        sign up, log in, and navbar
-  src/pages/             My Notes and Public Notes pages
+  src/pages/             My Notes, Public Notes, My Bookmarks, and Favorite Contributors
 .github/workflows/       CI
 ```
 
