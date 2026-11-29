@@ -144,3 +144,85 @@ test('asks to log in again if the saved login has no token', () => {
 
   expect(screen.getByRole('heading', { name: 'Log In' })).toBeTruthy();
 });
+
+test('asks to log in again if the saved login has a bad token', () => {
+  localStorage.setItem('user', JSON.stringify({ id: 1, username: 'ritam', email: 'ritam@example.com', token: 'abc"; alert(1)' }));
+
+  render(<App />);
+
+  expect(screen.getByRole('heading', { name: 'Log In' })).toBeTruthy();
+});
+
+test('asks to log in again if the saved login is broken', () => {
+  localStorage.setItem('user', '{not json');
+
+  render(<App />);
+
+  expect(screen.getByRole('heading', { name: 'Log In' })).toBeTruthy();
+});
+
+test('only saves the expected login fields in the browser', async () => {
+  globalThis.fetch = vi.fn((url) => {
+    if (url === '/getUser/') {
+      return Promise.resolve({
+        json: () => Promise.resolve({ success: true, id: 1, username: 'ritam', email: 'ritam@example.com', is_moderator: false, token: 'abc123', extra: 'not needed' }),
+      });
+    }
+    return fakeServer(url);
+  });
+  render(<App />);
+  logInAsRitam();
+
+  expect(await screen.findByRole('heading', { name: 'New Note' })).toBeTruthy();
+  const saved = JSON.parse(localStorage.getItem('user'));
+  expect(saved).toEqual({ id: 1, username: 'ritam', email: 'ritam@example.com', isModerator: false, token: 'abc123' });
+});
+
+test('does not log in if the server sends a bad token', async () => {
+  globalThis.fetch = vi.fn((url) => {
+    if (url === '/getUser/') {
+      return Promise.resolve({
+        json: () => Promise.resolve({ success: true, id: 1, username: 'ritam', email: 'ritam@example.com', is_moderator: false, token: '../../logout' }),
+      });
+    }
+    return fakeServer(url);
+  });
+  render(<App />);
+  logInAsRitam();
+
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(localStorage.getItem('user')).toBe(null);
+  expect(screen.getByRole('heading', { name: 'Log In' })).toBeTruthy();
+});
+
+test('logs in a user whose username has accented letters', async () => {
+  globalThis.fetch = vi.fn((url) => {
+    if (url === '/getUser/') {
+      return Promise.resolve({
+        json: () => Promise.resolve({ success: true, id: 2, username: 'José_Ñúñez', email: 'jose@example.com', is_moderator: false, token: 'abc123' }),
+      });
+    }
+    return fakeServer(url);
+  });
+  render(<App />);
+  logInAsRitam();
+
+  expect(await screen.findByText('Logged in as José_Ñúñez')).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem('user')).username).toBe('José_Ñúñez');
+});
+
+test('keeps a saved login whose username uses letters from other languages', () => {
+  localStorage.setItem('user', JSON.stringify({ id: 3, username: '李明', email: 'li@example.com', isModerator: false, token: 'abc123' }));
+
+  render(<App />);
+
+  expect(screen.getByText('Logged in as 李明')).toBeTruthy();
+});
+
+test('asks to log in again if the saved username has characters Django does not allow', () => {
+  localStorage.setItem('user', JSON.stringify({ id: 1, username: 'ritam <b>', email: 'ritam@example.com', isModerator: false, token: 'abc123' }));
+
+  render(<App />);
+
+  expect(screen.getByRole('heading', { name: 'Log In' })).toBeTruthy();
+});
