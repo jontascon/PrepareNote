@@ -30,6 +30,7 @@ function NavBar(props) {
           {pageButton('public-notes', 'Public Notes')}
           {pageButton('bookmarks', 'My Bookmarks')}
           {pageButton('favorite-contributors', 'Favorite Contributors')}
+          {pageButton('profile', 'Profile')}
         </div>
       );
     }
