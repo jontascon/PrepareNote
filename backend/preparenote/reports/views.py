@@ -90,7 +90,7 @@ def listReportQueue(request):
         return Response({"success": False, "error": "Only moderators can access outstanding reports"}, status=status.HTTP_401_UNAUTHORIZED)
 
     # Get all existing reports in order of most recent
-    reports = Report.objects.order_by("-created_at")
+    reports = Report.objects.filter(note__is_public=True).order_by("-created_at")
 
     # Get output
     response = []

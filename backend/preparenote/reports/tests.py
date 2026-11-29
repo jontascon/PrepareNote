@@ -305,6 +305,31 @@ class ReviewAndRemoveReports(APITestCase):
         self.assertEqual(response.data["reports"][0]["report_id"], report2.id)
         self.assertEqual(response.data["reports"][1]["report_id"], report1.id)
 
+    def test_list_report_private_note(self):
+        self.client.force_authenticate(user=self.mod_user)
+        
+        # Create reports
+        report = Report.objects.create(reporter=self.public_user, note=self.public_note)
+
+        # Get report queue
+        response = self.listReportQueue()
+
+        self.assertTrue(response.data["success"])
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["reports"]), 1)
+        self.assertEqual(response.data["reports"][0]["report_id"], report.id)
+
+        # Change to private
+        report.note.is_public = False
+        report.note.save()
+
+        # Test report queue
+        response = self.listReportQueue()
+        
+        self.assertTrue(response.data["success"])
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["reports"]), 0)
+
     def test_list_report_unauthorized(self):
         self.client.force_authenticate(user=self.public_user)
 
